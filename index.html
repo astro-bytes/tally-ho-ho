@@ -89,6 +89,7 @@ button:disabled{background:var(--deep);color:var(--soft);cursor:default}
 .links{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 20px;margin-top:4px}
 .links .link{padding:0}
 @media(max-height:600px){.stats #cards{font-size:40px}#main{min-height:50px}#pad button{min-height:42px}.p{min-height:44px;padding-block:2px}}
+#dealer{font-size:16px}
 #addForm{margin-top:12px}
 #addForm button{width:96px;flex:none}
 .past{background:var(--deep);border-radius:12px;margin-top:8px}
@@ -204,7 +205,8 @@ footer a{color:#fff;min-height:44px;display:flex;align-items:center}
   <section id="table" hidden>
     <div class="listHead"><h2 id="listTitle">Players</h2><span id="tally"></span></div>
     <ol id="players"></ol>
-    <p id="orderHint" style="margin-top:10px" hidden>Use the arrows to match where people are sitting. The top player deals first, and the deal passes down the list. If you swap the dealer mid-game, whoever takes that spot deals.</p>
+    <p id="orderHint" style="margin-top:10px" hidden>Use the arrows to match where people are sitting. The deal passes down the list and stays with the seat, so if you swap the dealer, whoever takes that spot deals.</p>
+    <div id="dealBox" hidden><label for="dealer" id="dealLabel">Dealer</label><select id="dealer"></select></div>
     <form id="addForm" hidden>
       <label for="addName">Add someone without a phone</label>
       <div class="row"><input id="addName" maxlength="16" autocomplete="off" placeholder="Their name"><button>Add</button></div>
@@ -226,7 +228,7 @@ footer a{color:#fff;min-height:44px;display:flex;align-items:center}
     <li>Type your name and tap <b>Create game</b>.</li>
     <li>Tap <b>Change rules</b> to pick the length, scoring and extra cards.</li>
     <li>Show people the QR code, or share the joining steps below.</li>
-    <li>Tap <b>Players</b> to add people without a phone and match the order to your seats.</li>
+    <li>Tap <b>Players</b> to add people without a phone and match the order to your seats. You can also pick the dealer there.</li>
     <li>Tap <b>Start game</b>, then deal the number of cards shown.</li>
     <li>For anyone without a phone, tap <b>Bid</b> or <b>Won</b> next to their name and hand them your phone.</li>
     <li>Tap <b>Next round</b> when everyone's ready. If something was entered wrong, tap <b>Undo</b>.</li>
@@ -847,6 +849,17 @@ function drawInvite(code) {
   $('qr').innerHTML = qr.createSvgTag({ cellSize: 4, margin: 12, scalable: true });
 }
 
+function drawDealer(s) {
+  $('dealLabel').textContent = s.phase === 'lobby' ? 'First dealer' : s.phase === 'roundEnd' ? 'Next dealer' : 'Dealer';
+  // Rebuild the menu only when the players change, so it doesn't close while someone is using it.
+  const key = s.players.map(p => p.id).join();
+  if ($('dealer').dataset.key !== key) {
+    $('dealer').dataset.key = key;
+    $('dealer').replaceChildren(...s.players.map(p => { const o = el('option', p.id === s.me ? 'You' : p.name); o.value = p.id; return o; }));
+  }
+  $('dealer').value = s.dealer;
+}
+
 function render() {
   const s = state;
   if (!s) return;
@@ -858,12 +871,13 @@ function render() {
   drawPlayers(s);
   $('home').hidden = $('history').hidden = true; $('table').hidden = false;
   $('lobby').hidden = !lobby || editing; $('game').hidden = lobby || editing;
-  $('addForm').hidden = $('orderHint').hidden = $('done').hidden = !editing;
+  $('addForm').hidden = $('dealBox').hidden = $('orderHint').hidden = $('done').hidden = !editing;
   $('edit').hidden = !host || editing || s.phase === 'over';
   $('undo').hidden = !host || editing || !['play', 'roundEnd', 'over'].includes(s.phase);
   $('openSheet').hidden = editing || !s.players.some(p => p.results.length);
   $('bar').hidden = false;
   $('title').textContent = editing ? 'Players' : lobby ? 'New game' : s.phase === 'over' ? 'Final scores' : `Round ${s.round} of ${s.rounds}`;
+  if (editing) drawDealer(s);
   $('leave').hidden = editing;
   $('gameCode').hidden = lobby || editing;
   $('gameCode').lastElementChild.textContent = s.code;
@@ -977,6 +991,7 @@ $('undo').onclick = () => {
   undoTap = 0; $('err').hidden = true;
   act('undo');
 };
+$('dealer').onchange = () => act('deal', { id: $('dealer').value });
 $('addForm').onsubmit = e => {
   e.preventDefault();
   if (!$('addName').value.trim()) return showError('Enter their name first.');

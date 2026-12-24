@@ -71,8 +71,7 @@ function join(room, rawName, noPhone = false) {
   need(!same, 'Someone already has that name.');
   need(room.players.length < MAX_PLAYERS, `This game is full. It takes up to ${MAX_PLAYERS} players.`);
   // Someone who joins mid-round sits out until the next deal.
-  const midRound = room.phase === 'bid' || room.phase === 'play';
-  const player = { id: newId(), token: newId(), name, online: true, noPhone, out: midRound, bid: null, shot: null, entry: null, results: [] };
+  const player = { id: newId(), token: newId(), name, online: true, noPhone, out: midRound(room), bid: null, shot: null, entry: null, results: [] };
   room.players.push(player);
   return player;
 }
@@ -80,16 +79,25 @@ function join(room, rawName, noPhone = false) {
 function create(name) {
   const code = Array.from(crypto.getRandomValues(new Uint32Array(4)), n => LETTERS[n % LETTERS.length]).join('');
   const room = {
-    code, phase: 'lobby', opts: { ...DEFAULTS }, round: 0, cards: 0, dealer: null, hold: false,
+    code, phase: 'lobby', opts: { ...DEFAULTS }, round: 0, cards: 0, dealer: null, nextDealer: null, hold: false,
     players: [], host: null, peerToken: newId(), gameId: newId(),
   };
   room.host = join(room, name).id;
   return room;
 }
 
-function startRound(room) {
+// Who deals the next round: the host's pick, or else the seat after the last dealer.
+function upNext(room) {
+  if (room.players.some(p => p.id === room.nextDealer)) return room.nextDealer;
   const seat = room.players.findIndex(p => p.id === room.dealer);
-  room.dealer = room.players[(seat + 1) % room.players.length].id;
+  return room.players[(seat + 1) % room.players.length].id;
+}
+
+const midRound = room => room.phase === 'bid' || room.phase === 'play';
+
+function startRound(room) {
+  room.dealer = upNext(room);
+  room.nextDealer = null;
   room.phase = 'bid'; room.round++; room.hold = false;
   for (const p of room.players) Object.assign(p, { out: false, bid: null, shot: null, entry: null });
   room.cards = cardsFor(room.opts, room.round, room.players.length);
@@ -210,7 +218,7 @@ const actions = {
       need(room.phase === 'roundEnd' || room.phase === 'over', 'There is nothing to undo.');
       // Reopen the round with everyone's entries kept, and wait for the host to score it again.
       for (const p of room.players) p.results = p.results.filter(r => r.round !== room.round);
-      room.phase = 'play'; room.hold = true;
+      room.phase = 'play'; room.hold = true; room.nextDealer = null;
     }
   },
   add(room, me, body) {
@@ -218,14 +226,21 @@ const actions = {
     need(room.phase !== 'over', 'Start a new game first.');
     join(room, body.name, true);
   },
+  deal(room, me, body) {
+    hostOnly(room, me);
+    need(room.players.some(p => p.id === body.id), "That player isn't in the game.");
+    // During a round this changes who's dealing now. Otherwise it picks who deals next.
+    if (midRound(room)) room.dealer = body.id; else room.nextDealer = body.id;
+  },
   move(room, me, body) {
     hostOnly(room, me);
     const from = room.players.findIndex(p => p.id === body.id), to = from + (body.up ? -1 : 1);
     need(from >= 0 && to >= 0 && to < room.players.length, "They can't move any further.");
     // The deal belongs to the seat, so whoever moves into the dealer's spot becomes the dealer.
-    const seat = room.players.findIndex(p => p.id === room.dealer);
+    const seat = room.players.findIndex(p => p.id === room.dealer), nextSeat = room.players.findIndex(p => p.id === room.nextDealer);
     [room.players[from], room.players[to]] = [room.players[to], room.players[from]];
     if (seat >= 0) room.dealer = room.players[seat].id;
+    if (nextSeat >= 0) room.nextDealer = room.players[nextSeat].id;
   },
   remove(room, me, body) {
     hostOnly(room, me);
@@ -240,7 +255,7 @@ const actions = {
     hostOnly(room, me);
     need(room.phase === 'over', 'The game is still going.');
     for (const p of room.players) Object.assign(p, { out: false, bid: null, shot: null, entry: null, results: [] });
-    Object.assign(room, { gameId: newId(), phase: 'lobby', round: 0, cards: 0, dealer: null, hold: false });
+    Object.assign(room, { gameId: newId(), phase: 'lobby', round: 0, cards: 0, dealer: null, nextDealer: null, hold: false });
   },
 };
 
@@ -249,7 +264,7 @@ function view(room, me) {
   const secret = room.phase === 'bid';
   return {
     gameId: room.gameId, code: room.code, phase: room.phase, round: room.round, rounds: plan(room.opts).length, cards: room.cards,
-    opts: room.opts, dealer: room.dealer, hold: room.hold, me: me.id, host: room.host,
+    opts: room.opts, dealer: midRound(room) ? room.dealer : upNext(room), hold: room.hold, me: me.id, host: room.host,
     problems: room.phase === 'play' ? problems(room) : [],
     players: room.players.map(p => ({
       id: p.id, name: p.name, online: p.online, noPhone: !!p.noPhone, out: p.out, score: total(p), results: p.results,
