@@ -89,7 +89,7 @@ button:disabled{background:var(--deep);color:var(--soft);cursor:default}
 .links{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 20px;margin-top:4px}
 .links .link{padding:0}
 @media(max-height:600px){.stats #cards{font-size:40px}#main{min-height:50px}#pad button{min-height:42px}.p{min-height:44px;padding-block:2px}}
-#dealer{font-size:16px}
+#dealer{font-size:16px;padding-left:8px}
 #addForm{margin-top:12px}
 #addForm button{width:96px;flex:none}
 .past{background:var(--deep);border-radius:12px;margin-top:8px}
@@ -121,6 +121,12 @@ th:first-child{text-align:left}
 .narrow th:first-child{width:22px}
 .narrow th span{writing-mode:vertical-rl;transform:rotate(180deg);display:inline-block}
 td small{display:block;color:var(--soft);font-size:13px}
+.beats{background:var(--deep);border-radius:12px;padding:9px 14px;margin-bottom:6px;font-size:16px;line-height:1.35}
+.beats b{display:block;font-size:17px}
+.beats i{font-style:normal;color:var(--gold);font-weight:700}
+.worth{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--deep)}
+.worth b{color:var(--gold);text-align:right}
+.beats+ul{margin-top:12px!important}
 #setupLine{background:var(--deep);border-radius:12px;padding:10px 14px;margin:10px 0 0;font-size:15px}
 #home{flex:1;display:flex;flex-direction:column}
 footer{margin-top:auto;padding-top:20px;text-align:center;font-size:14px;color:var(--soft)}
@@ -216,6 +222,7 @@ footer a{color:#fff;min-height:44px;display:flex;align-items:center}
     <div class="links">
       <button id="edit" class="link">Players</button>
       <button id="openSheet" class="link">Score sheet</button>
+      <button id="openRules" class="link">Rules</button>
       <button class="link openHelp">Help</button>
     </div>
     <p id="gameCode">Join code <b></b></p>
@@ -247,48 +254,8 @@ footer a{color:#fff;min-height:44px;display:flex;align-items:center}
     <li>Play the hand with your real cards.</li>
     <li>Tap <b>Enter my tricks</b> and add any bonuses. The app does the math and tells you if the tricks don't add up.</li>
   </ol>
-  <h2>Skull King's scoring</h2>
-  <ul>
-    <li><b>Hit a bid of 1 or more:</b> 20 points per trick.</li>
-    <li><b>Miss it:</b> lose 10 for each trick you're off.</li>
-    <li><b>Bid zero:</b> win or lose 10 for each card dealt.</li>
-    <li><b>Bonuses</b> count only if you hit your bid.</li>
-  </ul>
-  <h2>Rascal's scoring</h2>
-  <ul>
-    <li>Everyone plays for 10 points per card dealt, whatever they bid.</li>
-    <li>Hit your bid for all of it, or miss by one for half. Miss by more and you get nothing. Bonuses work the same way.</li>
-    <li><b>Cannonball</b> raises it to 15 per card, but only an exact bid scores. Grapeshot is the normal way.</li>
-  </ul>
-  <h2>Bonuses</h2>
-  <ul>
-    <li>Yellow, purple or green 14: 10</li>
-    <li>Black 14: 20</li>
-    <li>Mermaid taken by a Pirate: 20</li>
-    <li>Pirate taken by the Skull King: 30</li>
-    <li>Skull King taken by a Mermaid: 40</li>
-  </ul>
-  <h2>Extra cards</h2>
-  <ul>
-    <li><b>Kraken:</b> destroys the trick, so nobody wins it. Whoever would have won leads next.</li>
-    <li><b>White Whale:</b> special cards lose their power and suits don't matter, so the highest number wins.</li>
-    <li><b>Kraken and White Whale together:</b> the one played second takes effect.</li>
-    <li><b>Loot:</b> if you win someone else's Loot, you're allies. If you both hit your bids, you each get 20. Only the person who won the Loot enters it.</li>
-  </ul>
-  <h2>Pirate abilities</h2>
-  <p>Win a trick with one of these pirates to use the ability right away.</p>
-  <ul>
-    <li><b>Rosie:</b> choose who leads the next trick.</li>
-    <li><b>Bendt:</b> draw two cards, then discard two.</li>
-    <li><b>Rascal:</b> bet 0, 10 or 20 points that you'll hit your bid.</li>
-    <li><b>Juanita:</b> look through the cards that weren't dealt.</li>
-    <li><b>Harry:</b> change your bid by one, or leave it.</li>
-  </ul>
-  <h2>Number of players</h2>
-  <ul>
-    <li><b>Two players:</b> deal a third hand for Graybeard's ghost. He always plays second, from the top of his pile, and never scores.</li>
-    <li><b>Seven or eight:</b> if the deck can't cover a round, the app lowers the number of cards.</li>
-  </ul>
+  <h2>Card rules</h2>
+  <p>Once you're in a game, tap <b>Rules</b> to see what beats what, bonuses and scoring. It shows only the rules your host turned on.</p>
 </dialog>
 <dialog id="setup" aria-labelledby="setupTitle">
   <div class="bar"><button id="closeSetup" aria-label="Close without saving">✕</button><h1 id="setupTitle">Game rules</h1></div>
@@ -314,6 +281,10 @@ footer a{color:#fff;min-height:44px;display:flex;align-items:center}
   <div id="entryPad" class="pad"></div>
   <div id="entryMore"></div>
   <div class="foot"><button id="entrySave" class="gold"></button></div>
+</dialog>
+<dialog id="rules" aria-labelledby="rulesTitle">
+  <div class="bar"><button id="closeRules" aria-label="Close">✕</button><h1 id="rulesTitle">Rules</h1></div>
+  <div id="rulesBody"></div>
 </dialog>
 <dialog id="sheet" aria-labelledby="sheetTitle">
   <div class="bar"><button id="closeSheet" aria-label="Close">✕</button><h1 id="sheetTitle">Score sheet</h1></div>
@@ -849,6 +820,76 @@ function drawInvite(code) {
   $('qr').innerHTML = qr.createSvgTag({ cellSize: 4, margin: 12, scalable: true });
 }
 
+// ---- Rules for this game. Only what the host turned on is listed. ----
+function drawRules() {
+  const s = state, o = s.opts, out = [], rascal = o.scoring === 'rascal';
+  const title = text => out.push(el('h2', text));
+  const para = text => out.push(el('p', text));
+  const points = rows => { const ul = el('ul'); ul.append(...rows.filter(Boolean).map(([name, text]) => { const li = el('li'); li.append(el('b', name + ': '), text); return li; })); out.push(ul); };
+  const card = (name, ...lines) => {
+    const box = el('div', null, 'beats');
+    box.append(el('b', name), ...lines.map(([label, text]) => { const d = el('div'); if (label) d.append(el('i', label + ' ')); d.append(text); return d; }));
+    out.push(box);
+  };
+  const worth = (name, value) => { const row = el('div', null, 'worth'); row.append(el('span', name), el('b', value)); out.push(row); };
+
+  title('What beats what');
+  card('Skull King', ['Beats', 'Pirates and every number'], ['Loses to', 'Mermaids']);
+  card('Pirate', ['Beats', 'Mermaids and every number'], ['Loses to', 'the Skull King']);
+  card('Mermaid', ['Beats', 'the Skull King and every number'], ['Loses to', 'Pirates']);
+  card('Tigress', ['', 'Say if she is a Pirate or an Escape when you play her.']);
+  card('Black numbers', ['Beat', 'yellow, purple and green'], ['Lose to', 'Skull King, Pirates and Mermaids']);
+  card('Yellow, purple and green', ['', 'The highest number in the color that was led wins, if nothing stronger is played.']);
+  card(o.loot ? 'Escape and Loot' : 'Escape', ['Lose' + (o.loot ? '' : 's') + ' to', 'everything']);
+  if (o.kraken) card('Kraken', ['', 'Destroys the trick, so nobody wins it. Whoever would have won leads next.']);
+  if (o.whale) card('White Whale', ['', 'The highest number wins, whatever its color. Special cards can\'t win. If there are no numbers, nobody wins and the Whale\'s player leads next.']);
+  points([
+    ['Skull King, Pirate and Mermaid together', 'the Mermaid wins.'],
+    ['Two Pirates or two Mermaids', 'the first one played wins.'],
+    [o.loot ? 'All Escapes and Loot' : 'All Escapes', 'the first one played wins.'],
+    o.kraken && o.whale && ['Kraken and White Whale together', 'the second one played takes effect.'],
+  ]);
+
+  title('Playing a trick');
+  points([
+    ['First lead', "the player to the dealer's left. After that, the winner of each trick leads."],
+    ['Follow the color led', 'if you have it. You can always play a special card instead.'],
+    [o.loot ? 'Escape or Loot led' : 'Escape led', 'the next player sets the color.'],
+    ['Any other special card led', 'there is no color to follow.'],
+    s.players.length === 2 && ['Two players', "deal a third hand for Graybeard's ghost. He always plays second, from the top of his pile, and never scores."],
+  ]);
+
+  title('Scoring');
+  if (rascal) {
+    worth('Hit your bid', '10 per card'); worth('Miss by 1', 'half'); worth('Miss by 2 or more', '0');
+    if (o.cannonball) { worth('Cannonball, hit your bid', '15 per card'); worth('Cannonball, any miss', '0'); }
+  } else {
+    worth('Hit a bid of 1 or more', '+20 per trick'); worth('Miss it', '−10 per trick off');
+    worth('Bid zero, win none', '+10 per card'); worth('Bid zero, win any', '−10 per card');
+  }
+
+  title('Bonuses');
+  para(rascal ? `Hit your bid to get them in full. ${o.cannonball ? 'With Grapeshot, miss' : 'Miss'} by 1 to get half.` : 'You only get these if you hit your bid.');
+  for (const [, label, each] of Game.BONUSES) worth(label, '+' + each);
+  if (o.loot) {
+    worth('Loot alliance', `+${Game.LOOT} each`);
+    para("Win another player's Loot and you're allies. You each score it only if you both hit your bids. The player who won the Loot enters it.");
+  }
+
+  if (o.pirates) {
+    title('Pirate abilities');
+    para('Win a trick with one of these pirates, then use the ability right away.');
+    points([
+      ["Rosie D'Laney", 'choose who leads the next trick.'],
+      ['Bendt the Bandit', 'draw 2 cards, then discard 2.'],
+      ['Rascal of Roatan', 'bet 0, 10 or 20 points that you\'ll hit your bid.'],
+      ['Juanita Jade', "look through the cards that weren't dealt."],
+      ['Harry the Giant', 'change your bid by 1, or leave it.'],
+    ]);
+  }
+  $('rulesBody').replaceChildren(...out);
+}
+
 function drawDealer(s) {
   $('dealLabel').textContent = s.phase === 'lobby' ? 'First dealer' : s.phase === 'roundEnd' ? 'Next dealer' : 'Dealer';
   // Rebuild the menu only when the players change, so it doesn't close while someone is using it.
@@ -867,6 +908,7 @@ function render() {
   // Close a form that no longer applies, such as when the host scores the round.
   if (draft && (draft.key !== `${s.gameId}/${s.round}/${s.phase}` || !s.players.some(p => p.id === draft.id))) { draft = null; $('entry').close(); }
   if ($('sheet').open) drawSheet();
+  if ($('rules').open) drawRules();
   const host = s.host === s.me, lobby = s.phase === 'lobby';
   drawPlayers(s);
   $('home').hidden = $('history').hidden = true; $('table').hidden = false;
@@ -874,6 +916,7 @@ function render() {
   $('addForm').hidden = $('dealBox').hidden = $('orderHint').hidden = $('done').hidden = !editing;
   $('edit').hidden = !host || editing || s.phase === 'over';
   $('undo').hidden = !host || editing || !['play', 'roundEnd', 'over'].includes(s.phase);
+  $('openRules').hidden = editing;
   $('openSheet').hidden = editing || !s.players.some(p => p.results.length);
   $('bar').hidden = false;
   $('title').textContent = editing ? 'Players' : lobby ? 'New game' : s.phase === 'over' ? 'Final scores' : `Round ${s.round} of ${s.rounds}`;
@@ -954,6 +997,8 @@ $('entrySave').onclick = () => {
 };
 $('entry').onclose = () => { draft = null; };
 $('closeEntry').onclick = () => $('entry').close();
+$('openRules').onclick = () => { drawRules(); $('rules').showModal(); $('rules').scrollTop = 0; };
+$('closeRules').onclick = () => $('rules').close();
 $('openSheet').onclick = () => { drawSheet(); $('sheet').showModal(); };
 $('closeSheet').onclick = () => $('sheet').close();
 
