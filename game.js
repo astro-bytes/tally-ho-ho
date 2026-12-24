@@ -222,7 +222,10 @@ const actions = {
     hostOnly(room, me);
     const from = room.players.findIndex(p => p.id === body.id), to = from + (body.up ? -1 : 1);
     need(from >= 0 && to >= 0 && to < room.players.length, "They can't move any further.");
+    // The deal belongs to the seat, so whoever moves into the dealer's spot becomes the dealer.
+    const seat = room.players.findIndex(p => p.id === room.dealer);
     [room.players[from], room.players[to]] = [room.players[to], room.players[from]];
+    if (seat >= 0) room.dealer = room.players[seat].id;
   },
   remove(room, me, body) {
     hostOnly(room, me);
