@@ -169,6 +169,45 @@ footer .coffee{justify-content:center;gap:8px;min-height:48px;margin:0 0 14px;bo
 #offline{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--gold);color:var(--ink);font-weight:700;padding:8px 16px}
 #offline button{width:auto;min-height:44px;flex:none}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
+.grid{table-layout:fixed;border-collapse:separate;border-spacing:0;margin-top:4px}
+.grid th,.grid td{border:0;border-top:1px solid #ffffff1f;padding:7px 2px;text-align:center;font-size:16px;white-space:normal}
+.grid th:first-child{width:var(--label,44px);text-align:left;font-size:14px;font-weight:600;color:var(--soft);line-height:1.15;padding-left:2px}
+.grid .names th{border:0;padding:8px 2px 4px;vertical-align:bottom;line-height:1.1;font-size:14px}
+.grid .names span{font-size:var(--name,15px);color:#fff;font-weight:700;display:inline-block;max-width:100%}
+.grid.side .names span{writing-mode:vertical-rl;transform:rotate(180deg);font-size:13px;line-height:1.05;max-width:none;max-height:128px;overflow-wrap:anywhere;text-align:left}
+.grid.tight .total td{padding-inline:1px}
+.grid.tight td{font-size:15px}
+.grid .me{background:var(--deep)}
+.grid .names .me{border-radius:12px 12px 0 0}.grid tr:last-child .me{border-radius:0 0 12px 12px}
+.grid .total th,.grid .total td{border:0;padding:4px 3px 10px}
+.grid .total .v{display:block;font-size:20px;font-weight:900;padding:5px 0;border-radius:10px}
+.grid .total .lead .v{background:var(--gold);color:var(--ink)}
+.grid small{display:block;font-size:12px;line-height:1.2;color:var(--soft);margin-top:1px}
+.grid .good .v{font-weight:800}
+.grid .good small,.grid .best .v{color:var(--gold);font-weight:700}
+.grid .bad .v,.grid .dim .v{color:var(--soft)}
+.grid .dim .v{opacity:.5}
+.grid .chip .v{display:inline-block;min-width:34px;padding:2px 5px;border-radius:9px;background:#fff;color:var(--ink);font-weight:800}
+.grid .section th{padding:16px 2px 5px;border:0;color:var(--gold);font-size:15px;font-weight:800}
+.ladder{list-style:none;margin:6px 0 4px;padding:0;display:grid;gap:7px}
+dialog .ladder li{margin:0;background:var(--deep);border-radius:14px;padding:9px 12px}
+.ladder .top{display:flex;align-items:baseline;gap:8px;line-height:1.2}
+.ladder .top b{flex:1;font-size:18px;overflow-wrap:anywhere}
+.ladder .pts{font-weight:900;font-size:19px}
+.ladder .sub{font-size:14px;color:var(--soft)}
+.ladder .lead{background:var(--gold);color:var(--ink)}.ladder .lead .sub{color:inherit}
+.ladder .me{box-shadow:inset 0 0 0 2px #fff}
+.steps{display:flex;gap:4px;margin-top:7px}
+.steps i{flex:1;height:20px;border-radius:6px;background:#ffffff24;font-style:normal;font-weight:700;font-size:12px;line-height:20px;text-align:center}
+.steps .done{background:var(--gold);color:var(--ink)}.steps .now{box-shadow:inset 0 0 0 2px var(--gold)}
+.ladder .lead .steps i{background:#0000001f}.ladder .lead .steps .done{background:var(--ink);color:#fff}.ladder .lead .steps .now{box-shadow:inset 0 0 0 2px var(--ink)}
+.rank{width:22px;font-weight:900}
+.under{padding-left:30px}
+.stops{font-size:15px;line-height:1.35;margin-top:6px;display:grid;gap:3px}
+.stops div{display:flex;justify-content:space-between;gap:10px}
+#sheetTable.grid .total th{font-size:14px;font-weight:600}
+#sheetTable.grid .total td .v{font-size:var(--total,20px)}
+.stops b{flex:none}
 </style>
 </head>
 <body>
@@ -332,7 +371,7 @@ footer .coffee{justify-content:center;gap:8px;min-height:48px;margin:0 0 14px;bo
 <dialog id="sheet" aria-labelledby="sheetTitle">
   <div class="bar"><button id="closeSheet" aria-label="Close">✕</button><h1 id="sheetTitle">Score sheet</h1></div>
   <table id="sheetTable"></table>
-  <p style="margin-top:12px;color:var(--soft)">Small numbers show tricks won / tricks bid.</p>
+  <p style="margin-top:12px;color:var(--soft)">“2 of 3” means they won 2 tricks and bid 3.</p>
 </dialog>
 <div id="err" role="alert" hidden></div>
 
@@ -820,25 +859,37 @@ function drawEntry() {
   }
 }
 
+// ---- Score sheets ----
+// A grid with a column for each player or team. Totals sit right under the names, the leader's total is
+// gold, and your own column is shaded all the way down.
+function sheetGrid(corner, heads, rows) {
+  const table = $('sheetTable');
+  const line = (label, cells, cls) => {
+    const tr = el('tr', null, cls); tr.append(el('th', label));
+    cells.forEach((c, i) => { const td = el('td', null, `${heads[i].me ? 'me ' : ''}${c.mark || ''}`), v = el('span', c.text, 'v'); td.append(v); if (c.sub) td.append(el('small', c.sub)); tr.append(td); });
+    return tr;
+  };
+  const names = el('tr', null, 'names'); names.append(el('th', corner));
+  for (const h of heads) { const th = el('th', null, h.me ? 'me' : ''); th.append(el('span', h.name)); names.append(th); }
+  table.className = heads.length > 6 ? 'grid tight' : 'grid';
+  table.style.setProperty('--total', heads.length > 6 ? '13px' : heads.length > 4 ? '17px' : '20px');
+  table.replaceChildren(names, line('Total', heads.map(h => ({ text: h.total, mark: h.lead ? 'lead' : '' })), 'total'), ...rows.map(r => {
+    if (!r.cells) { const tr = el('tr', null, 'section'), th = el('th', r.label); th.colSpan = heads.length + 1; tr.append(th); return tr; }
+    return line(r.label, r.cells, r.cls);
+  }));
+  // Names stay level if each word fits, a little smaller if they must, and only turn sideways as a last resort.
+  const spans = [...names.querySelectorAll('span')];
+  for (let size = 15; size >= 11; size--) { table.style.setProperty('--name', size + 'px'); if (spans.every(x => x.scrollWidth <= x.parentElement.clientWidth - 3)) return; }
+  table.classList.add('side');
+}
+addEventListener('resize', () => { if ($('sheet')?.open) drawSheet(); });
 function drawSheet() {
-  const s = state, head = el('tr'), rows = [];
-  head.append(el('th', ''), ...s.players.map(p => { const th = el('th'); th.append(el('span', p.id === s.me ? 'You' : p.name)); return th; }));
-  // With many players, names run sideways so every column fits.
-  $('sheetTable').className = s.players.length > 4 || s.players.some(p => p.name.length > 9) ? 'narrow' : '';
+  const s = state, top = Math.max(...s.players.map(p => p.score)), rows = [];
   for (let n = 1; n <= s.round; n++) {
     const found = s.players.map(p => p.results.find(x => x.round === n));
-    if (!found.some(Boolean)) continue;
-    const row = el('tr');
-    row.append(el('th', n), ...found.map(x => {
-      const cell = el('td', x ? signed(x.points) : '–');
-      if (x) cell.append(el('small', `${x.tricks}/${x.bid}`));
-      return cell;
-    }));
-    rows.push(row);
+    if (found.some(Boolean)) rows.push({ label: n, cells: found.map(x => !x ? { text: '–', mark: 'dim' } : { text: signed(x.points), sub: `${x.tricks === x.bid ? '✓' : '✕'} ${x.tricks} of ${x.bid}`, mark: x.tricks === x.bid ? 'good' : 'bad' }) });
   }
-  const foot = el('tr');
-  foot.append(el('th', '='), ...s.players.map(p => { const c = el('td'); c.append(el('b', p.score.toLocaleString())); return c; }));
-  $('sheetTable').replaceChildren(head, ...rows, foot);
+  sheetGrid('Round', s.players.map(p => ({ name: p.id === s.me ? 'You' : p.name, me: p.id === s.me, total: p.score.toLocaleString(), lead: rows.length > 0 && p.score === top })), rows);
 }
 
 // Names are never cut off: shrink a long one until it fits on a line, then let it wrap.
@@ -1042,7 +1093,7 @@ $('entry').onclose = () => { draft = null; };
 $('closeEntry').onclick = () => $('entry').close();
 $('openRules').onclick = () => { drawRules(); $('rules').showModal(); $('rules').scrollTop = 0; };
 $('closeRules').onclick = () => $('rules').close();
-$('openSheet').onclick = () => { drawSheet(); $('sheet').showModal(); };
+$('openSheet').onclick = () => { $('sheet').showModal(); drawSheet(); };
 $('closeSheet').onclick = () => $('sheet').close();
 
 const CHECKS = ['cannonball', 'kraken', 'whale', 'loot', 'pirates'];
