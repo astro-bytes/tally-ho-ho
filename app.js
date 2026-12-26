@@ -2,6 +2,7 @@
 "use strict";
 const APP = {
   key: 'pirate', name: 'Tally Ho Ho', least: 2, ordered: true,
+  note: "Unofficial. Not affiliated with or endorsed by Grandpa Beck's Games.",
   invite: 'Join our Skull King game on Tally Ho Ho!', lastStep: 'Each round, lock in your secret bid, play your cards, then enter the tricks you won.',
   describe: o => describe(o), enterFor: id => openEntry(id), dealBy: 'deal', turn: s => dealing(s),
 };
@@ -95,7 +96,7 @@ function drawPlayers(s) {
     const who = el('div', null, 'who'), status = playerStatus(s, p);
     who.append(el('span', p.id === s.me ? 'You' : p.name, 'n'));
     if (status) who.append(el('small', status));
-    li.append(who);
+    li.append(who); li.dataset.face = p.id;
     if (editing) { editButtons(li, s, p, i, shown.length); return li; }
     if (playing && !p.out && !needsHelp(s, p)) li.append(el('b', bidNow(s, p)));
     else if (!lobby && !((bidding || playing) && needsHelp(s, p))) li.append(el('b', p.score.toLocaleString()));
