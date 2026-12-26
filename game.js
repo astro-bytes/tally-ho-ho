@@ -1,4 +1,4 @@
-const VERSION = '13, Dec 25, 2026';   // set when publishing
+const VERSION = '14, Dec 25, 2026';   // set when publishing
 // Rules and scoring. This runs on the host's phone, which is the only copy of the game that counts.
 const Game = (() => {
 const MAX_PLAYERS = 8;
@@ -265,7 +265,7 @@ const actions = {
 function view(room, me) {
   const secret = room.phase === 'bid';
   return {
-    gameId: room.gameId, code: room.code, phase: room.phase, round: room.round, rounds: plan(room.opts).length, cards: room.cards,
+    gameId: room.gameId, code: room.code, phase: room.phase, round: room.round, rounds: plan(room.opts).length, progress: `round ${room.round} of ${plan(room.opts).length}`, cards: room.cards,
     opts: room.opts, dealer: midRound(room) ? room.dealer : upNext(room), hold: room.hold, me: me.id, host: room.host,
     problems: room.phase === 'play' ? problems(room) : [],
     players: room.players.map(p => ({
