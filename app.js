@@ -195,7 +195,8 @@ function drawSheet() {
     const found = s.players.map(p => p.results.find(x => x.round === n));
     if (found.some(Boolean)) rows.push({ label: n, cells: found.map(x => !x ? { text: '–', mark: 'dim' } : { text: signed(x.points), sub: `${x.tricks === x.bid ? '✓' : '✕'} ${x.tricks} of ${x.bid}`, short: `${x.tricks}/${x.bid}`, mark: x.tricks === x.bid ? 'good' : 'bad' }) });
   }
-  sheetGrid('Round', s.players.map(p => ({ name: p.id === s.me ? 'You' : p.name, me: p.id === s.me, total: num(p.score), lead: rows.length > 0 && p.score === top })), rows);
+  const short = sheetGrid('', s.players.map(p => ({ name: p.id === s.me ? 'You' : p.name, me: p.id === s.me, total: num(p.score), lead: rows.length > 0 && p.score === top })), rows);
+  $('sheetNote').textContent = `${short ? '2/3' : '“2 of 3”'} means they won 2 tricks and bid 3.`;
 }
 
 // ---- Rules for this game. Only what the host turned on is listed. ----
