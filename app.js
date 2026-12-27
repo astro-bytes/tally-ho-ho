@@ -15,6 +15,7 @@ function describe(o) {
   return `${length}. ${o.scoring === 'rascal' ? "Rascal's" : "Skull King's"} scoring${extras.length ? ` with ${list(extras)}` : ', no extras'}.`;
 }
 
+const num = n => n.toLocaleString().replace('-', '−');
 const needsHelp = (s, p) => s.host === s.me && p.id !== s.me && (p.noPhone || !p.online) && !p.out;
 const bidNow = (s, p) => Game.finalBid(p.bid, p.entry || {}, s.cards);
 
@@ -68,13 +69,13 @@ function playerStatus(s, p) {
     if (p.id === s.host) notes.push('Host');
     if (p.noPhone) notes.push('No phone');
   } else if (s.phase !== 'over' && p.out) notes.push('In next round');
-  else if (s.phase === 'bid') notes.push(p.hasBid ? 'Bid is in' : 'Choosing');
+  else if (s.phase === 'bid') notes.push(p.hasBid ? 'Bid is in' : last?.round === s.round - 1 ? `${last.tricks} of ${last.bid}` : 'Choosing');
   else if (s.phase === 'play') {
     // The host's button takes the place of the bid number, so the bid goes in the text.
     if (needsHelp(s, p)) notes.push(p.entry ? `${p.entry.tricks} of ${bidNow(s, p)}` : `Bid ${p.bid}`);
-    else notes.push(p.entry ? `Won ${p.entry.tricks}` : `${p.score.toLocaleString()} pts`);
+    else notes.push(p.entry ? `Won ${p.entry.tricks}` : `${num(p.score)} pts`);
     if (p.shot === 'cannonball') notes.push('cannonball');
-  } else if (s.phase === 'roundEnd' && last?.round === s.round) notes.push(`${last.tricks} of ${last.bid}, ${signed(last.points)}`);
+  } else if (s.phase === 'roundEnd' && last?.round === s.round) notes.push(`${last.tricks} of ${last.bid}`);
   if ((s.phase === 'bid' || s.phase === 'play') && p.id === s.dealer) notes.push('deals');
   if (!p.online) notes.push('Offline');
   return notes.join(', ');
@@ -90,8 +91,8 @@ function drawPlayers(s) {
   $('tally').textContent = editing ? '' : bidding ? `${active.filter(p => p.hasBid).length} of ${active.length} bids in` : playing ? `${active.filter(p => p.entry).length} of ${active.length} entered` : '';
   $('players').className = editing ? 'edit' : '';
   $('players').replaceChildren(...shown.map((p, i) => {
-    const last = p.results.at(-1), hit = s.phase === 'roundEnd' && last?.round === s.round && last.bid === last.tricks;
-    const gold = over ? p.score === top : bidding ? p.hasBid : playing ? !!p.entry : hit;
+    const last = p.results.at(-1);
+    const gold = over ? p.score === top : bidding ? p.hasBid : playing && !!p.entry;
     const li = el('li', null, 'p' + (p.id === s.me ? ' me' : '') + (gold && !p.out ? ' done' : ''));
     const who = el('div', null, 'who'), status = playerStatus(s, p);
     who.append(el('span', p.id === s.me ? 'You' : p.name, 'n'));
@@ -99,7 +100,11 @@ function drawPlayers(s) {
     li.append(who); li.dataset.face = p.id;
     if (editing) { editButtons(li, s, p, i, shown.length); return li; }
     if (playing && !p.out && !needsHelp(s, p)) li.append(el('b', bidNow(s, p)));
-    else if (!lobby && !((bidding || playing) && needsHelp(s, p))) li.append(el('b', p.score.toLocaleString()));
+    else if (!lobby && !((bidding || playing) && needsHelp(s, p))) {
+      // The score, with what last round did to it underneath until the new bid is in.
+      const pts = el('b', num(p.score)), fresh = last && (last.round === s.round ? s.phase === 'roundEnd' : bidding && !p.hasBid && last.round === s.round - 1);
+      if (fresh) pts.append(el('small', signed(last.points))); li.append(pts);
+    }
     if ((bidding || playing) && needsHelp(s, p)) {
       const b = el('button', bidding ? 'Bid' : 'Won', 'proxy');
       b.setAttribute('aria-label', `${bidding ? 'Bid' : 'Enter tricks'} for ${p.name}`);
@@ -151,16 +156,19 @@ function choose(label, note, key, options) {
   return row;
 }
 
+const keepsNow = (s, p) => Game.keeps(s.opts, s.cards, p.bid, p.shot, { ...draft, tricks: draft.number || 0 });
 function drawEntry() {
   const s = state, p = s.players.find(x => x.id === draft.id), rows = [];
   numbers($('entryPad'), s.cards, draft.number);
   if (draft.bidding) {
     if (s.opts.cannonball) rows.push(choose('Shot', '', 'shot', [['grapeshot', 'Grapeshot'], ['cannonball', 'Cannonball']]));
   } else {
-    if (draft.number) {
+    // A missed bid earns no bonuses, so don't ask about them.
+    const keeps = keepsNow(s, p);
+    if (draft.number && keeps) {
       rows.push(el('h2', 'Bonuses'));
       for (const [key, label, each, max] of Game.BONUSES) rows.push(step(label, `${each} points${max > 1 ? ' each' : ''}`, key, max));
-      if (s.opts.loot) for (const other of s.players) if (other.id !== p.id && !other.out) rows.push(step(`Loot won from ${other.name}`, '20 each if you both hit your bids', other.id, 2));
+      if (s.opts.loot && keeps === 1) for (const other of s.players) if (other.id !== p.id && !other.out) rows.push(step(`Loot won from ${other.name}`, '20 each if you both hit your bids', other.id, 2));
     }
     if (s.opts.pirates) {
       rows.push(el('h2', 'Pirate abilities'));
@@ -172,7 +180,7 @@ function drawEntry() {
   $('entrySave').disabled = draft.number == null;
   if (draft.bidding) $('entrySave').textContent = draft.number == null ? 'Tap a bid' : `Lock in ${draft.number}`;
   else {
-    const loot = Object.values(draft.loot).some(Boolean);
+    const loot = keepsNow(s, p) === 1 && Object.values(draft.loot).some(Boolean);
     $('entrySave').textContent = draft.number == null ? 'Tap the tricks won'
       : `Done: ${signed(Game.points(s.opts, s.cards, p.bid, p.shot, { ...draft, tricks: draft.number }))} points${loot ? ' plus Loot' : ''}`;
   }
@@ -185,9 +193,9 @@ function drawSheet() {
   const s = state, top = Math.max(...s.players.map(p => p.score)), rows = [];
   for (let n = 1; n <= s.round; n++) {
     const found = s.players.map(p => p.results.find(x => x.round === n));
-    if (found.some(Boolean)) rows.push({ label: n, cells: found.map(x => !x ? { text: '–', mark: 'dim' } : { text: signed(x.points), sub: `${x.tricks === x.bid ? '✓' : '✕'} ${x.tricks} of ${x.bid}`, mark: x.tricks === x.bid ? 'good' : 'bad' }) });
+    if (found.some(Boolean)) rows.push({ label: n, cells: found.map(x => !x ? { text: '–', mark: 'dim' } : { text: signed(x.points), sub: `${x.tricks === x.bid ? '✓' : '✕'} ${x.tricks} of ${x.bid}`, short: `${x.tricks}/${x.bid}`, mark: x.tricks === x.bid ? 'good' : 'bad' }) });
   }
-  sheetGrid('Round', s.players.map(p => ({ name: p.id === s.me ? 'You' : p.name, me: p.id === s.me, total: p.score.toLocaleString(), lead: rows.length > 0 && p.score === top })), rows);
+  sheetGrid('Round', s.players.map(p => ({ name: p.id === s.me ? 'You' : p.name, me: p.id === s.me, total: num(p.score), lead: rows.length > 0 && p.score === top })), rows);
 }
 
 // ---- Rules for this game. Only what the host turned on is listed. ----
@@ -281,11 +289,11 @@ function render() {
   if ($('rules').open) drawRules();
   drawPlayers(s);
   $('dealBox').hidden = !editing; if (editing) drawDealer(s);
-  const undo = s.host === s.me && ['play', 'roundEnd', 'over'].includes(s.phase);
+  const undo = s.host === s.me && (s.canUndo || ['play', 'roundEnd', 'over'].includes(s.phase));
   if (!drawShell(s, { title: s.phase === 'over' ? 'Final scores' : `Round ${s.round} of ${s.rounds}`, undo, sheet: s.players.some(p => p.results.length) })) return;
   $('cards').textContent = s.cards;
   $('myBid').textContent = me.bid == null ? '–' : bidNow(s, me);
-  $('mine').textContent = me.score.toLocaleString();
+  $('mine').textContent = num(me.score);
   const text = news(s, me);
   if ($('news').textContent !== text) $('news').textContent = text;
   drawControls(s, me);
@@ -302,6 +310,8 @@ $('score').onclick = () => act('finish');
 $('entryPad').onclick = e => { const n = e.target.dataset.n; if (n != null) { draft.number = Number(n); drawEntry(); } };
 $('entrySave').onclick = () => {
   const { id, number, bidding, key, ...rest } = draft, round = state.round;
+  // Bonuses tapped in before the number changed to a miss don't count.
+  if (!bidding) { const keeps = keepsNow(state, state.players.find(p => p.id === id)); if (!keeps) for (const [b] of Game.BONUSES) rest[b] = 0; if (keeps < 1) rest.loot = {}; }
   draft = null; $('entry').close();
   act(bidding ? 'bid' : 'enter', { ...rest, id, round, [bidding ? 'bid' : 'tricks']: number });
 };
@@ -333,8 +343,10 @@ $('setupForm').onsubmit = e => {
 $('next').onclick = () => act('next');
 let undoTap = 0;
 $('undo').onclick = () => {
-  if (state.phase === 'play' && Date.now() - undoTap > 3500) {
+  const back = state.phase === 'bid' && state.players.some(p => p.hasBid);
+  if ((back || state.phase === 'play') && Date.now() - undoTap > 3500) {
     undoTap = Date.now();
+    if (back) return showError(`Tap Undo again to go back to round ${state.round - 1}. New bids are cleared.`);
     return showError('Tap Undo again to clear this round and have everyone bid again.');
   }
   undoTap = 0; $('err').hidden = true;

@@ -1,4 +1,4 @@
-const VERSION = '16, Dec 26, 2026';   // set when publishing
+const VERSION = '17, Dec 26, 2026';   // set when publishing
 // Rules and scoring. This runs on the host's phone, which is the only copy of the game that counts.
 const Game = (() => {
 const MAX_PLAYERS = 8;
@@ -45,13 +45,19 @@ function cardsFor(opts, round, players) {
 
 const finalBid = (bid, entry, cards) => Math.min(cards, Math.max(0, bid + (entry.harry || 0)));
 
+// How much of the bonuses someone keeps: all of them, half, or none. Loot needs all.
+function keeps(opts, cards, bid, shot, entry) {
+  const off = Math.abs(finalBid(bid, entry, cards) - entry.tricks);
+  return !off ? 1 : opts.scoring === 'rascal' && off === 1 && shot !== 'cannonball' ? 0.5 : 0;
+}
+
 // lootHits: alliances where both players hit their bids.
 function points(opts, cards, bid, shot, entry, lootHits = 0) {
   const target = finalBid(bid, entry, cards), off = Math.abs(target - entry.tricks), exact = off === 0;
   const captures = entry.tricks ? BONUSES.reduce((sum, [key, , each]) => sum + entry[key] * each, 0) : 0;
   let score;
   if (opts.scoring === 'rascal') {
-    const share = exact ? 1 : off === 1 && shot !== 'cannonball' ? 0.5 : 0;
+    const share = keeps(opts, cards, bid, shot, entry);
     score = (cards * (shot === 'cannonball' ? 15 : 10) + captures) * share;
   } else if (exact) score = (target ? 20 * target : 10 * cards) + captures;
   else score = target ? -10 * off : -10 * cards;
@@ -133,7 +139,11 @@ function finish(room) {
     points: points(room.opts, room.cards, p.bid, p.shot, p.entry, allies.get(p.id)),
   });
   room.hold = false;
-  room.phase = room.round >= plan(room.opts).length ? 'over' : 'roundEnd';
+  if (room.round >= plan(room.opts).length) { room.phase = 'over'; return; }
+  // Straight on to the next round. Keep this one's entries, so the host can reopen it if something was wrong.
+  const last = { round: room.round, cards: room.cards, dealer: room.dealer, seats: Object.fromEntries(room.players.map(({ id, out, bid, shot, entry }) => [id, { out, bid, shot, entry }])) };
+  startRound(room);
+  room.last = last;
 }
 
 // Move on by itself once everyone is done.
@@ -213,7 +223,12 @@ const actions = {
   },
   undo(room, me) {
     hostOnly(room, me);
-    if (room.phase === 'play') {
+    if (room.phase === 'bid') {
+      const { last } = room;
+      need(last, 'There is nothing to undo.');
+      for (const p of room.players) { Object.assign(p, last.seats[p.id] || { out: true, bid: null, shot: null, entry: null }); p.results = p.results.filter(r => r.round !== last.round); }
+      Object.assign(room, { round: last.round, cards: last.cards, dealer: last.dealer, nextDealer: room.dealer, last: null, phase: 'play', hold: true });
+    } else if (room.phase === 'play') {
       room.phase = 'bid'; room.hold = false;
       for (const p of room.players) Object.assign(p, { bid: null, shot: null, entry: null });
     } else {
@@ -257,7 +272,7 @@ const actions = {
     hostOnly(room, me);
     need(room.phase === 'over', 'The game is still going.');
     for (const p of room.players) Object.assign(p, { out: false, bid: null, shot: null, entry: null, results: [] });
-    Object.assign(room, { gameId: newId(), phase: 'lobby', round: 0, cards: 0, dealer: null, nextDealer: null, hold: false });
+    Object.assign(room, { gameId: newId(), phase: 'lobby', round: 0, cards: 0, dealer: null, nextDealer: null, hold: false, last: null });
   },
 };
 
@@ -266,7 +281,7 @@ function view(room, me) {
   const secret = room.phase === 'bid';
   return {
     gameId: room.gameId, code: room.code, phase: room.phase, round: room.round, rounds: plan(room.opts).length, progress: `round ${room.round} of ${plan(room.opts).length}`, cards: room.cards,
-    opts: room.opts, dealer: midRound(room) ? room.dealer : upNext(room), hold: room.hold, me: me.id, host: room.host,
+    opts: room.opts, dealer: midRound(room) ? room.dealer : upNext(room), hold: room.hold, canUndo: room.phase === 'bid' && !!room.last, me: me.id, host: room.host,
     problems: room.phase === 'play' ? problems(room) : [],
     players: room.players.map(p => ({
       id: p.id, name: p.name, online: p.online, noPhone: !!p.noPhone, out: p.out, score: total(p), results: p.results,
@@ -280,5 +295,5 @@ function act(room, me, name, body) {
   actions[name](room, me, body || {});
 }
 
-return { create, join, act, view, points, finalBid, plan, LENGTHS, BONUSES, LOOT, GameError };
+return { create, join, act, view, points, keeps, finalBid, plan, LENGTHS, BONUSES, LOOT, GameError };
 })();
